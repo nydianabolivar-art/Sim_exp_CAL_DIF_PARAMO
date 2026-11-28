@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Páramo Café, simulador de decisiones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: maqueta isométrica nocturna a la izquierda (lo que el estudiante hace se ve ahí),
+   consola de decisión a la derecha. Un solo mundo visual, tema único. */
+:root{
+  color-scheme: dark;
+  --ink:#0b222c; --deep:#0f2c38; --panel:#143845; --panel2:#1a4554;
+  --line:rgba(255,255,255,.13); --text:#ecf6f3; --muted:#a3c2c5;
+  --amber:#ffbe3d; --amber-ink:#2b1c00; --pos:#5fe0a8; --neg:#ff7d6e; --sky:#6fd3ff;
+  --f-display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --f-body:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.5;display:flex;flex-direction:column}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.1}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--deep)}
+.brand{display:flex;flex-direction:column}
+.brand b{font-family:var(--f-display);font-weight:800;font-size:21px;letter-spacing:-.01em}
+.brand span{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.weeks{display:flex;gap:6px;flex-wrap:wrap}
+.wk{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.wk i{width:9px;height:9px;border-radius:50%;background:var(--line);display:block}
+.wk.on{color:var(--amber-ink);background:var(--amber);border-color:var(--amber);font-weight:700}
+.wk.on i{background:var(--amber-ink)}
+.wk.done{color:var(--text)} .wk.done i{background:var(--pos)}
+.kpis{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.kpi{min-width:104px;padding:6px 11px;border-radius:10px;background:var(--panel);border:1px solid var(--line);position:relative}
+.kpi small{display:block;font-size:11px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.kpi b{font-family:var(--f-display);font-size:19px;font-variant-numeric:tabular-nums}
+.kpi em{position:absolute;right:8px;top:6px;font-style:normal;font-size:12px;font-weight:700;opacity:0;transition:opacity .4s}
+.kpi em.show{opacity:1} .kpi em.up{color:var(--pos)} .kpi em.down{color:var(--neg)}
+.bar{height:4px;border-radius:2px;background:var(--line);margin-top:3px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--sky);transition:width .6s}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,.9fr)}
+.scene{position:relative;min-height:0;background:radial-gradient(120% 90% at 30% 0%,#1d5263 0%,#0f2c38 55%,#0b222c 100%)}
+#scene{display:block;width:100%;height:100%}
+.cap{position:absolute;left:16px;bottom:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.cap span{background:rgba(8,26,34,.82);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px;font-variant-numeric:tabular-nums}
+.cap span b{color:var(--amber)}
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px 22px 28px;display:flex;flex-direction:column;gap:14px}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--amber);font-weight:700}
+.panel h1{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.panel h2{font-size:25px;font-weight:700}
+.panel p{margin:0;max-width:62ch}
+.muted{color:var(--muted)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.mail{border-left:4px solid var(--amber)}
+.mail .from{font-size:13px;color:var(--muted);margin-bottom:6px}
+.data{font-variant-numeric:tabular-nums}
+.data ul{margin:6px 0 0;padding-left:18px} .data li{margin:3px 0}
+.fx{font-family:var(--f-display);font-weight:500;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steps div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.steps b{display:block;font-family:var(--f-display);color:var(--amber)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;background:var(--amber);color:var(--amber-ink);transition:transform .12s}
+.btn:hover{transform:translateY(-1px)} .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.big{font-size:17px;padding:13px 22px}
+.readout{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.readout > b{font-family:var(--f-display);font-size:44px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums;line-height:1}
+input[type=range]{width:100%;accent-color:var(--amber);height:28px}
+input[type=text],textarea{width:100%;background:var(--deep);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+canvas.graph{width:100%;height:230px;display:block;background:var(--deep);border:1px solid var(--line);border-radius:12px}
+.probes{font-size:13px;font-variant-numeric:tabular-nums}
+.probes table{border-collapse:collapse;width:100%} .probes td,.probes th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right}
+.probes th{color:var(--muted);font-weight:500}
+.out li{margin:5px 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:5px 11px;border-radius:999px;font-weight:700;font-size:13px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.up{color:var(--pos);border-color:var(--pos)} .chip.down{color:var(--neg);border-color:var(--neg)}
+.opt{display:block;width:100%;text-align:left;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:6px 0}
+.opt.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.fb{border-radius:10px;padding:10px 13px;font-size:14px}
+.fb.ok{background:rgba(95,224,168,.13);border:1px solid var(--pos)}
+.fb.no{background:rgba(255,125,110,.12);border:1px solid var(--neg)}
+.fb.hint{background:rgba(111,211,255,.1);border:1px solid var(--sky)}
+.dots{display:flex;gap:6px} .dots i{width:26px;height:5px;border-radius:3px;background:var(--line)} .dots i.on{background:var(--amber)} .dots i.ok{background:var(--pos)}
+table.sum{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.sum th,table.sum td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.sum th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.timer{font-family:var(--f-display);font-size:58px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--amber);line-height:1}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.note{font-size:12.5px;color:var(--muted)}
+@media (max-width:920px){
+  html,body{height:auto} body{display:block}
+  main{display:block}
+  .scene{height:320px}
+  .panel{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .kpis{margin-left:0}
+  .panel h1{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>Páramo Café</b><span>Simulador experiencial · Cálculo Diferencial</span></div>
+  <div class="weeks" id="weeks"></div>
+  <div class="kpis" id="kpis"></div>
+</header>
+<main>
+  <section class="scene" aria-label="Maqueta de la empresa">
+    <canvas id="scene"></canvas>
+    <div class="cap" id="cap"></div>
+  </section>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+"use strict";
+/* ================= utilidades ================= */
+const $ = s => document.querySelector(s);
+const fmt = (n,d=0) => Number(n).toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const parseNum = s => { const v = parseFloat(String(s).trim().replace(/\s/g,'').replace(',','.').replace('−','-')); return isFinite(v)?v:NaN; };
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AREAS = ['Comercial','Planta','Empaque','Logística'];
+
+/* ================= modelo de las cuatro semanas ================= */
+const RSTAR = Math.cbrt(500/Math.PI);            // radio óptimo de la lata
+const ASTAR = 2*Math.PI*RSTAR*RSTAR + 2000/RSTAR;
+
+function signQuestion(sym, xname, x, xstar, near, kind, d){
+  const subir = kind==='max' ? 'aumenta la utilidad' : 'reduce el costo';
+  const zero = Math.abs(x-xstar) <= near;
+  const pos = d>0;
+  const good = kind==='max';
+  return {type:'mcq',
+    q:`Interpreta el signo de ${sym} en tu decisión. ¿Qué te dice sobre ella?`,
+    options:[
+      {t:`${sym} es positiva: aumentar un poco ${xname} ${good?'todavía aumenta la utilidad':'aumenta el costo'}. Mi decisión quedó ${good?'por debajo':'por encima'} del óptimo.`, ok:!zero && pos},
+      {t:`${sym} es negativa: aumentar un poco ${xname} ${good?'reduce la utilidad':'todavía reduce el costo'}. Mi decisión quedó ${good?'por encima':'por debajo'} del óptimo.`, ok:!zero && !pos},
+      {t:`${sym} es prácticamente cero: estoy en un punto crítico, y la segunda derivada confirma que es un ${kind==='max'?'máximo':'mínimo'}.`, ok:zero},
+      {t:`El signo de ${sym} no informa nada sobre la decisión; solo importa el valor de la función en ese punto.`, ok:false}
+    ],
+    hints:[`Calcula ${sym} en tu valor y mira si es mayor, menor o casi igual a cero.`,
+           `Una derivada positiva significa que la función crece al aumentar ${xname}; una negativa, que decrece.`,
+           `En un problema de ${kind==='max'?'máximo':'mínimo'}, el óptimo está donde la derivada cambia de signo.`],
+    explain:`El signo de la derivada indica hacia dónde mejora la función. Por eso sirve para corregir una decisión sin recalcular todo.`};
+}
+
+const R = [
+/* ---------- Semana 1 ---------- */
+{ area:'Comercial', zone:[3,3], title:'¿A qué precio vender la bolsa?',
+  from:'Marcela Rincón, gerente general',
+  mail:`Lanzamos la bolsa de 340 g de café de especialidad. Necesito que fijes el precio para esta semana. Mercadeo quiere vender mucho; finanzas quiere margen. Decide tú y sustenta con el modelo.`,
+  data:`<ul><li>Demanda semanal estimada: <span class="fx">q(p) = 3000 − 60p</span> bolsas, con <i>p</i> en miles de pesos.</li>
+        <li>Costo variable: 12 mil pesos por bolsa.</li><li>Costo fijo semanal: 4000 miles de pesos.</li>
+        <li>Función por construir: utilidad semanal <span class="fx">U(p)</span>, en miles de pesos.</li></ul>`,
+  varName:'precio', sym:'p', unit:'mil COP', min:15,max:45,step:.5,start:25, dec:1,
+  fname:'U(p)', fUnit:'miles COP', dname:"U′(p)", kind:'max', xstar:31, near:.25,
+  probeLabel:'Sondeo de mercado',
+  f:p=>(p-12)*(3000-60*p)-4000, df:p=>-120*p+3720,
+  side:p=>`Demanda esperada: <b>${fmt(3000-60*p)}</b> bolsas`,
+  cap:p=>[`Tienda · precio <b>$${fmt(p,1)} mil</b>`,`Fila: <b>${fmt(3000-60*p)}</b> bolsas/semana`],
+  apply(p){ const q=3000-60*p, U=this.f(p);
+    const cl = p<=24?6 : p<=33?2 : p<=38?-5 : -12;
+    return {caja:U/1000, clientes:cl, huella:0,
+      head: U>=17000?'Semana rentable':'La semana dejó dinero sobre la mesa',
+      lines:[`Vendiste <b>${fmt(q)}</b> bolsas a $${fmt(p,1)} mil cada una.`,
+             `Ingreso: $${fmt(p*q/1000,2)} M. Costos: $${fmt((12*q+4000)/1000,2)} M.`,
+             `Utilidad de la semana: <b>$${fmt(U/1000,2)} M</b>.`,
+             cl<0?'Varios clientes frecuentes comentaron que el precio les pareció alto.':'Los clientes recibieron bien el precio.'],
+      short:`p = $${fmt(p,1)} mil; utilidad $${fmt(U/1000,2)} M`}; },
+  steps(p){ const d=this.df(p); return [
+    {type:'num', q:`Construye U(p) y calcula la utilidad marginal U′(p) en tu precio p = ${fmt(p,1)}.`, ans:d, tol:1.5, unit:'miles COP por cada mil pesos de precio',
+     hints:['Utilidad = (precio − costo variable) · demanda − costo fijo.','U(p) = (p − 12)(3000 − 60p) − 4000 = −60p² + 3720p − 40000.',`U′(p) = −120p + 3720. Evalúa en p = ${fmt(p,1)}.`],
+     explain:`U′(${fmt(p,1)}) = −120(${fmt(p,1)}) + 3720 = ${fmt(d,0)}. Es el cambio aproximado de la utilidad semanal por cada mil pesos que subas el precio.`},
+    signQuestion('U′(p)','el precio',p,31,.25,'max',d),
+    {type:'num', q:'¿Qué precio anula la utilidad marginal, es decir, resuelve U′(p) = 0?', ans:31, tol:.06, unit:'mil COP',
+     hints:['Iguala la derivada a cero.','−120p + 3720 = 0.','p = 3720 / 120.'],
+     explain:'p = 31. Como U″(p) = −120 < 0, la parábola abre hacia abajo y p = 31 es el máximo. Ojo: el ingreso se maximiza en p = 25, pero la utilidad no; maximizar ventas y maximizar utilidad son decisiones distintas.'}
+  ];}
+},
+/* ---------- Semana 2 ---------- */
+{ area:'Planta', zone:[9.2,2.6], title:'¿Cuándo descargar el lote?', live:true,
+  from:'Jairo Pineda, maestro tostador',
+  mail:`El cliente de exportación pidió tueste medio: el grano debe salir entre 199 °C y 203 °C, idealmente a 201 °C. El sensor de temperatura se dañó esta mañana y solo tenemos el cronómetro. Tú das la orden de descarga.`,
+  data:`<ul><li>Temperatura del grano: <span class="fx">T(t) = 210 − 130e<sup>−0,18t</sup></span> °C, con <i>t</i> en minutos.</li>
+        <li>Ventana aceptada: 199 °C a 203 °C. Fuera de 196 °C a 206 °C el lote se rechaza.</li>
+        <li>Los tostadores llaman <i>RoR</i> (rate of rise) a <span class="fx">T′(t)</span>, en °C por minuto.</li>
+        <li>El tueste se apaga solo a los 20 minutos.</li></ul>`,
+  varName:'tiempo de descarga', sym:'t', unit:'min', min:0,max:20,step:.01,start:0, dec:2,
+  fname:'T(t)', fUnit:'°C', dname:"T′(t)", kind:'win', xstar:Math.log(130/9)/.18, near:0,
+  f:t=>210-130*Math.exp(-.18*t), df:t=>23.4*Math.exp(-.18*t),
+  cap:t=>[`Planta · cronómetro <b>${fmt(t,2)} min</b>`,'Sensor de temperatura: <b>sin señal</b>'],
+  apply(t){ const T=this.f(t); const ok=T>=199&&T<=203, mid=T>=196&&T<=206;
+    return {caja: ok?6 : mid?2.5 : -4, clientes: ok?8 : mid?-5 : -12, huella: ok?2 : mid?0 : -8,
+      head: ok?'Lote aceptado':mid?'Lote aceptado con descuento':'Lote rechazado',
+      lines:[`Descargaste a los <b>${fmt(t,2)} min</b>. El laboratorio midió <b>${fmt(T,1)} °C</b>.`,
+             ok?'El grano quedó en tueste medio. El cliente pagó el lote completo.'
+               :mid?`El grano quedó ${T<199?'claro y algo ácido':'más oscuro de lo pedido'}. El cliente lo recibió con descuento.`
+                   :`El grano quedó ${T<196?'subdesarrollado':'quemado'}. Se perdieron 120 kg de café verde.`],
+      short:`t = ${fmt(t,2)} min; T = ${fmt(T,1)} °C`}; },
+  steps(t){ const d=this.df(t); return [
+    {type:'num', q:`Calcula el RoR en el instante de descarga: T′(t) en t = ${fmt(t,2)} min.`, ans:d, tol:Math.max(.03,d*.02), unit:'°C/min',
+     hints:['Usa la regla de la cadena: la derivada de e^u es e^u · u′.','T′(t) = −130 · (−0,18) · e^(−0,18t) = 23,4e^(−0,18t).',`Evalúa 23,4e^(−0,18 · ${fmt(t,2)}).`],
+     explain:`T′(${fmt(t,2)}) = 23,4e^(−0,18·${fmt(t,2)}) ≈ ${fmt(d,2)} °C/min. A esa rapidez estaba subiendo la temperatura cuando diste la orden.`},
+    {type:'num', q:'Si el operario se hubiera demorado 30 segundos más, ¿cuánto habría subido la temperatura? Estímalo con la aproximación lineal ΔT ≈ T′(t)·Δt.', ans:d*.5, tol:Math.max(.03,d*.012), unit:'°C',
+     hints:['30 segundos son 0,5 minutos.','ΔT ≈ T′(t) · 0,5.',`Multiplica el RoR que calculaste por 0,5.`],
+     explain:`ΔT ≈ ${fmt(d,2)} · 0,5 ≈ ${fmt(d*.5,2)} °C. La derivada convierte un error de tiempo en un error de temperatura; así se calcula el margen del operario.`},
+    {type:'mcq', q:'T′(t) es positiva y decreciente durante todo el tueste (T″(t) < 0). ¿Qué significa para la operación?',
+     options:[{t:'La temperatura sigue subiendo, pero cada vez más despacio: al final del tueste hay más margen de tiempo por cada grado.',ok:true},
+              {t:'La temperatura empieza a bajar después de cierto minuto.',ok:false},
+              {t:'La temperatura sube cada vez más rápido, así que el final del tueste es el momento más riesgoso.',ok:false},
+              {t:'La temperatura sube a ritmo constante durante todo el proceso.',ok:false}],
+     hints:['T′ > 0 habla del crecimiento de T. T″ < 0 habla de cómo cambia ese crecimiento.','Una función creciente y cóncava hacia abajo crece cada vez más lento.','Compara el RoR en t = 2 y en t = 15.'],
+     explain:'T crece y es cóncava hacia abajo. Cerca de 201 °C el RoR ronda 1,6 °C/min, así que la ventana de ±2 °C equivale a cerca de 1,2 minutos a cada lado. La hora exacta para 201 °C sale de resolver T(t) = 201: t = ln(130/9)/0,18 ≈ 14,83 min.'}
+  ];}
+},
+/* ---------- Semana 3 ---------- */
+{ area:'Empaque', zone:[13.8,7], title:'¿Qué forma tendrá la lata?',
+  from:'Daniela Torres, líder de sostenibilidad',
+  mail:`Vamos a pedir 20 000 latas cilíndricas de 1000 cm³ para la línea de regalo. La hojalata es lo más caro y lo que más pesa en nuestra huella. Define el radio; la altura queda determinada por el volumen.`,
+  data:`<ul><li>Volumen fijo: <span class="fx">πr²h = 1000</span> cm³.</li>
+        <li>Hojalata por lata: tapa, fondo y pared lateral. Función por construir: <span class="fx">A(r)</span> en cm².</li>
+        <li>Precio de la hojalata: 1,5 pesos por cm². Pedido: 20 000 latas.</li>
+        <li>La lata debe poder exhibirse y sostenerse con una mano.</li></ul>`,
+  varName:'radio', sym:'r', unit:'cm', min:3,max:9,step:.05,start:4, dec:2,
+  fname:'A(r)', fUnit:'cm²', dname:"A′(r)", kind:'min', xstar:RSTAR, near:.06,
+  probeLabel:'Prototipo de lata',
+  f:r=>2*Math.PI*r*r+2000/r, df:r=>4*Math.PI*r-2000/(r*r),
+  side:r=>`Altura resultante: <b>${fmt(1000/(Math.PI*r*r),1)}</b> cm`,
+  cap:r=>[`Empaque · radio <b>${fmt(r,2)} cm</b>`,`Altura <b>${fmt(1000/(Math.PI*r*r),1)} cm</b>`],
+  apply(r){ const A=this.f(r), h=1000/(Math.PI*r*r), cost=20000*A*1.5/1e6, e=(A-ASTAR)/ASTAR;
+    const hu = e<.02?8 : e<.08?0 : e<.2?-6 : -12; const raro = h>18||h<5;
+    return {caja:-cost, clientes: raro?-8:3, huella:hu,
+      head: e<.02?'Lata eficiente':'La lata gasta más hojalata de la necesaria',
+      lines:[`Lata de radio <b>${fmt(r,2)} cm</b> y altura <b>${fmt(h,1)} cm</b>: ${fmt(A,1)} cm² de hojalata.`,
+             `El pedido de 20 000 latas costó <b>$${fmt(cost,2)} M</b>.`,
+             `Material usado frente al mínimo posible: <b>${e<.005?'igual':'+'+fmt(e*100,1)+' %'}</b>.`,
+             raro?(h>18?'La lata quedó tan alta que se voltea en la vitrina.':'La lata quedó tan ancha que no se sostiene con una mano.'):'La forma funciona bien en vitrina.'],
+      short:`r = ${fmt(r,2)} cm; ${fmt(A,1)} cm² por lata`}; },
+  steps(r){ const d=this.df(r); return [
+    {type:'num', q:`Construye A(r) y calcula A′(r) en tu radio r = ${fmt(r,2)} cm.`, ans:d, tol:Math.max(.6,Math.abs(d)*.015), unit:'cm² por cm de radio',
+     hints:['Área = 2 tapas + pared lateral = 2πr² + 2πrh. Despeja h del volumen.','h = 1000/(πr²), así que A(r) = 2πr² + 2000/r.',`A′(r) = 4πr − 2000/r². Evalúa en r = ${fmt(r,2)}.`],
+     explain:`A′(${fmt(r,2)}) = 4π(${fmt(r,2)}) − 2000/(${fmt(r,2)})² ≈ ${fmt(d,1)} cm² por cm.`},
+    signQuestion('A′(r)','el radio',r,RSTAR,.06,'min',d),
+    {type:'num', q:'¿Qué radio minimiza la hojalata? Resuelve A′(r) = 0.', ans:RSTAR, tol:.03, unit:'cm',
+     hints:['4πr = 2000/r².','r³ = 2000/(4π) = 500/π.','r = ∛(500/π).'],
+     explain:`r = ∛(500/π) ≈ 5,42 cm y h ≈ 10,84 cm. En el óptimo la altura es igual al diámetro. Como A″(r) = 4π + 4000/r³ > 0, es un mínimo.`}
+  ];}
+},
+/* ---------- Semana 4 ---------- */
+{ area:'Logística', zone:[8,10.8], title:'¿A qué velocidad debe rodar la flota?',
+  from:'Marcela Rincón, gerente general',
+  mail:`Este mes salen 24 viajes al puerto, de 400 km cada uno. Rápido gasta combustible; lento paga más horas de conductor y camión. Fija la velocidad de crucero de la flota.`,
+  data:`<ul><li>Distancia por viaje: 400 km. Viajes del mes: 24.</li>
+        <li>Costo por hora de conductor y vehículo: 45 mil pesos.</li>
+        <li>Combustible por kilómetro: <span class="fx">0,9 + 0,00018v²</span> mil pesos, con <i>v</i> en km/h.</li>
+        <li>El puerto recibe la carga si el viaje dura máximo 9 horas. Límite de la empresa: 80 km/h.</li>
+        <li>Función por construir: costo por viaje <span class="fx">C(v)</span>, en miles de pesos.</li></ul>`,
+  varName:'velocidad', sym:'v', unit:'km/h', min:30,max:80,step:1,start:70, dec:0,
+  fname:'C(v)', fUnit:'miles COP', dname:"C′(v)", kind:'min', xstar:50, near:.5,
+  probeLabel:'Viaje de prueba',
+  f:v=>18000/v+360+.072*v*v, df:v=>-18000/(v*v)+.144*v,
+  side:v=>`Duración del viaje: <b>${fmt(400/v,1)}</b> h`,
+  cap:v=>[`Ruta al puerto · <b>${fmt(v)} km/h</b>`,`Viaje de <b>${fmt(400/v,1)} h</b>`],
+  apply(v){ const C=this.f(v), tot=24*C/1000, h=400/v, late=h>9;
+    const hu = v<=55?6 : v<=65?0 : v<=72?-6 : -12;
+    return {caja:-tot, clientes: late?-10:4, huella:hu,
+      head: Math.abs(v-50)<=2?'Flota afinada':'La flota pudo operar más barato',
+      lines:[`A <b>${fmt(v)} km/h</b> cada viaje costó $${fmt(C,0)} mil y duró ${fmt(h,1)} h.`,
+             `Costo del mes en transporte: <b>$${fmt(tot,2)} M</b>.`,
+             late?'Los camiones llegaron después del cierre del puerto. Hubo reclamos del cliente.':'Toda la carga entró a tiempo al puerto.',
+             hu<0?'El consumo de combustible subió la huella de carbono de la operación.':'El consumo de combustible se mantuvo controlado.'],
+      short:`v = ${fmt(v)} km/h; $${fmt(C,0)} mil por viaje`}; },
+  steps(v){ const d=this.df(v); return [
+    {type:'num', q:`Construye C(v) y calcula el costo marginal C′(v) en tu velocidad v = ${fmt(v)} km/h.`, ans:d, tol:Math.max(.06,Math.abs(d)*.015), unit:'miles COP por cada km/h',
+     hints:['Costo = costo de tiempo + costo de combustible. El viaje dura 400/v horas.','C(v) = 45·(400/v) + 400·(0,9 + 0,00018v²) = 18000/v + 360 + 0,072v².',`C′(v) = −18000/v² + 0,144v. Evalúa en v = ${fmt(v)}.`],
+     explain:`C′(${fmt(v)}) = −18000/${fmt(v)}² + 0,144(${fmt(v)}) ≈ ${fmt(d,2)} miles de pesos por cada km/h adicional.`},
+    signQuestion('C′(v)','la velocidad',v,50,.5,'min',d),
+    {type:'num', q:'¿Qué velocidad minimiza el costo por viaje? Resuelve C′(v) = 0.', ans:50, tol:.3, unit:'km/h',
+     hints:['0,144v = 18000/v².','v³ = 18000/0,144 = 125 000.','v = ∛125000.'],
+     explain:'v = 50 km/h, con C(50) = 900 mil pesos por viaje y 8 horas de recorrido, dentro de la ventana del puerto. C″(v) = 36000/v³ + 0,144 > 0 confirma el mínimo.'}
+  ];}
+}];
+
+/* ================= estado ================= */
+const fresh = () => ({phase:'intro', week:0, stage:'brief', team:[], kpi:{caja:40,clientes:70,huella:70,criterio:0},
+  x:R[0].start, probes:[], dec:[null,null,null,null], j:null, roast:{run:false,t:0}, refl:['','','',''], reveal:false});
+let S = fresh();
+let roastClock = null;
+const PROBE_MAX = 4, PROBE_COST = .3;
+
+/* ================= barra superior ================= */
+function renderTop(){
+  $('#weeks').innerHTML = AREAS.map((a,i)=>{
+    const cls = S.phase==='debrief'||i<S.week ? 'done' : (S.phase==='play'&&i===S.week?'on':'');
+    return `<span class="wk ${cls}"><i></i>Semana ${i+1} · ${a}</span>`; }).join('');
+  const k=S.kpi;
+  $('#kpis').innerHTML = `
+   <div class="kpi" id="k-caja"><small>Caja</small><b>$${fmt(k.caja,1)} M</b><em></em></div>
+   <div class="kpi" id="k-clientes"><small>Clientes</small><b>${fmt(k.clientes)}</b><em></em><div class="bar"><span style="width:${k.clientes}%"></span></div></div>
+   <div class="kpi" id="k-huella"><small>Sostenibilidad</small><b>${fmt(k.huella)}</b><em></em><div class="bar"><span style="width:${k.huella}%"></span></div></div>
+   <div class="kpi" id="k-criterio"><small>Criterio matemático</small><b>${fmt(k.criterio)} / 120</b><em></em></div>`;
+}
+function bump(d){
+  for(const key of Object.keys(d)){ if(!d[key]) continue;
+    S.kpi[key] = key==='caja' ? S.kpi[key]+d[key] : key==='criterio' ? Math.max(0,S.kpi[key]+d[key]) : clamp(S.kpi[key]+d[key],0,100); }
+  renderTop();
+  for(const key of Object.keys(d)){ if(!d[key]) continue;
+    const em = document.querySelector('#k-'+key+' em'); if(!em) continue;
+    em.textContent = (d[key]>0?'▲ ':'▼ ') + (key==='caja'?fmt(Math.abs(d[key]),2):fmt(Math.abs(d[key])));
+    em.className = 'show '+(d[key]>0?'up':'down'); }
+}
+const responsable = () => S.team.length ? S.team[S.week % S.team.length] : '';
+
+/* ================= panel ================= */
+function render(){
+  renderTop();
+  const p=$('#panel');
+  if(S.phase==='intro') p.innerHTML = vIntro();
+  else if(S.phase==='debrief') p.innerHTML = vDebrief();
+  else p.innerHTML = ({brief:vBrief,explore:vExplore,result:vResult,justify:vJustify})[S.stage]();
+  bind(); renderCap(); drawGraph(); p.scrollTop=0;
+}
+function renderCap(){
+  const c=$('#cap');
+  if(S.phase!=='play'){ c.innerHTML = S.phase==='intro' ? '<span>Tostadora Páramo Café · Bogotá · empresa simulada</span>' : '<span>Cierre del mes</span>'; return; }
+  const r=R[S.week]; const x = S.dec[S.week] ? S.dec[S.week].x : (r.live?S.roast.t:S.x);
+  c.innerHTML = r.cap(x).map(t=>`<span>${t}</span>`).join('');
+}
+
+function vIntro(){
+  return `<div class="eyebrow">Simulador experiencial</div>
+  <h1>Cuatro semanas al frente de una tostadora de café</h1>
+  <p>Eres analista de decisiones de <b>Páramo Café</b>. Cada semana un área te pide una decisión. La empresa reacciona a lo que elijas: la caja, los clientes y la huella ambiental cambian. Después tendrás que sustentar tu decisión con derivadas para poder avanzar.</p>
+  <div class="steps">
+    <div><b>1. Vive la situación</b>Lee el correo del área y los datos del modelo.</div>
+    <div><b>2. Explora y decide</b>Mueve el control, mira la maqueta, sondea puntos y compromete tu decisión.</div>
+    <div><b>3. Asume las consecuencias</b>El modelo calcula lo que pasó en la empresa.</div>
+    <div><b>4. Sustenta con cálculo</b>Derivada, interpretación y punto crítico. Sin argumento no hay avance.</div>
+  </div>
+  <div class="card"><label for="n0">Nombres (individual o equipo de hasta 4). Cada semana decide una persona distinta y las demás verifican el cálculo.</label>
+    <div class="names">${[0,1,2,3].map(i=>`<input type="text" id="n${i}" maxlength="40" placeholder="Integrante ${i+1}${i?' (opcional)':''}" value="${esc(S.team[i]||'')}">`).join('')}</div></div>
+  <div class="row"><button class="btn big" id="go">Empezar la semana 1</button></div>
+  <p class="note">Empresa, personas y cifras son simuladas con fines formativos. Ten a la mano papel y calculadora.</p>`;
+}
+
+function head(r,stageName){
+  const who = responsable();
+  return `<div class="eyebrow">Semana ${S.week+1} · ${r.area} · ${stageName}</div><h2>${r.title}</h2>${who?`<p class="note">Decide: <b style="color:var(--text)">${esc(who)}</b>. El resto del equipo verifica.</p>`:''}`;
+}
+function vBrief(){ const r=R[S.week];
+  return `${head(r,'La situación')}
+  <div class="card mail"><div class="from">De: ${r.from}</div>${r.mail}</div>
+  <div class="card data"><b>Datos del modelo</b>${r.data}</div>
+  <div class="row"><button class="btn big" id="toExplore">Ir a la consola de decisión</button></div>`;
+}
+function vExplore(){ const r=R[S.week];
+  if(r.live){
+    const t=S.roast.t, mm=Math.floor(t), ss=Math.floor((t-mm)*60);
+    return `${head(r,'Decide')}
+    <div class="card data"><b>Datos del modelo</b>${r.data}</div>
+    <p>Calcula primero en qué minuto dar la orden. Cuando enciendas la tostadora el cronómetro corre (1 minuto de tueste dura cerca de 1 segundo) y no hay vuelta atrás.</p>
+    <div class="timer" id="timer">${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}</div>
+    <div class="row">
+      <button class="btn big" id="roastGo" ${S.roast.run?'disabled':''}>Encender la tostadora</button>
+      <button class="btn big ghost" id="roastStop" ${S.roast.run?'':'disabled'}>Descargar el lote ahora</button>
+    </div>
+    <canvas class="graph" id="graph"></canvas>
+    <p class="note">La franja marca la ventana de 199 °C a 203 °C. La curva de temperatura aparece cuando sustentes tu decisión.</p>`;
+  }
+  const left = PROBE_MAX-S.probes.length;
+  return `${head(r,'Explora y decide')}
+  <div class="card data"><b>Datos del modelo</b>${r.data}</div>
+  <div>
+    <label for="sl">${r.varName[0].toUpperCase()+r.varName.slice(1)} (${r.unit})</label>
+    <div class="readout"><b id="rx">${fmt(S.x,r.dec)}</b><span class="muted">${r.unit}</span><span id="side" style="margin-left:auto">${r.side(S.x)}</span></div>
+    <input type="range" id="sl" min="${r.min}" max="${r.max}" step="${r.step}" value="${S.x}">
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="probe" ${left?'':'disabled'}>${r.probeLabel} (−$0,3 M) · quedan ${left}</button>
+    <button class="btn" id="decide">Comprometer esta decisión</button>
+  </div>
+  <canvas class="graph" id="graph"></canvas>
+  <div class="probes" id="probes">${probeTable(r)}</div>
+  <p class="note">Cada sondeo mide ${r.fname} y su pendiente en el punto elegido. La curva completa se revela cuando sustentes tu decisión. También puedes derivar a mano y no gastar en sondeos.</p>`;
+}
+function probeTable(r){
+  if(!S.probes.length) return '';
+  return `<table><tr><th>${r.sym} (${r.unit})</th><th>${r.fname} (${r.fUnit})</th><th>Pendiente ${r.dname}</th></tr>${
+    S.probes.map(x=>`<tr><td>${fmt(x,r.dec)}</td><td>${fmt(r.f(x),1)}</td><td>${fmt(r.df(x),2)}</td></tr>`).join('')}</table>`;
+}
+function chips(o){
+  const c=(v,l,d)=> v? `<span class="chip ${v>0?'up':'down'}">${l} ${v>0?'+':'−'}${fmt(Math.abs(v),d)}</span>`:'';
+  return `<div class="chips">${c(o.caja,'Caja $M',2)}${c(o.clientes,'Clientes',0)}${c(o.huella,'Sostenibilidad',0)}</div>`;
+}
+function vResult(){ const r=R[S.week], o=S.dec[S.week].out;
+  return `${head(r,'Consecuencias')}
+  <div class="card"><h3 style="font-size:20px;margin-bottom:6px">${o.head}</h3><ul class="out" style="margin:0;padding-left:18px">${o.lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+  ${chips(o)}
+  <p>La decisión ya está tomada y sus efectos quedan en la empresa. Ahora explica con cálculo por qué pasó lo que pasó.</p>
+  <div class="row"><button class="btn big" id="toJustify">Sustentar la decisión</button></div>`;
+}
+function vJustify(){ const r=R[S.week], x=S.dec[S.week].x, steps=r.steps(x), j=S.j;
+  const dots = `<div class="dots">${steps.map((_,i)=>`<i class="${i<j.i||j.done?'ok':i===j.i?'on':''}"></i>`).join('')}</div>`;
+  if(j.done){
+    const last = S.week===3;
+    return `${head(r,'Lo que muestra el modelo')}${dots}
+    <canvas class="graph" id="graph"></canvas>
+    <div class="card">${steps.map((s,i)=>`<p style="margin-bottom:8px"><b>Paso ${i+1}.</b> ${s.explain}</p>`).join('')}</div>
+    <div class="card"><b>Tu decisión frente al óptimo del modelo</b><p>${compare(r,x)}</p></div>
+    <div class="row"><button class="btn big" id="next">${last?'Ir al cierre del mes':'Pasar a la semana '+(S.week+2)}</button></div>`;
+  }
+  const s=steps[j.i];
+  let body;
+  if(s.type==='num') body = `<label for="ans">Tu respuesta (${s.unit})</label><input type="text" id="ans" inputmode="decimal" autocomplete="off" placeholder="Usa coma o punto decimal" value="${esc(j.val||'')}">`;
+  else body = j.order.map(k=>`<button class="opt ${j.sel===k?'sel':''}" data-k="${k}">${s.options[k].t}</button>`).join('');
+  const hints = s.hints.slice(0,j.hints).map((h,i)=>`<div class="fb hint"><b>Pista ${i+1}.</b> ${h}</div>`).join('');
+  return `${head(r,'Sustenta')}${dots}
+  <p><b>Paso ${j.i+1} de ${steps.length}.</b> ${s.q}</p>
+  ${body}
+  ${j.fb||''}${hints}
+  <div class="row">
+    <button class="btn" id="check">Comprobar</button>
+    <button class="btn ghost" id="hint" ${j.hints>=s.hints.length?'disabled':''}>Pedir pista (−2 de criterio)</button>
+  </div>
+  <p class="note">Primer intento correcto: 10 puntos de criterio. Segundo: 6. Después: 3.</p>`;
+}
+function compare(r,x){
+  if(r.live){ const T=r.f(x); return `Descargaste a los ${fmt(x,2)} min (${fmt(T,1)} °C). El instante ideal era ${fmt(r.xstar,2)} min, donde T = 201 °C y el RoR vale ${fmt(r.df(r.xstar),2)} °C/min.`; }
+  const diff = r.kind==='max' ? r.f(r.xstar)-r.f(x) : r.f(x)-r.f(r.xstar);
+  const k = S.week===0 ? diff/1000 : S.week===2 ? 20000*diff*1.5/1e6 : 24*diff/1000;
+  return `Elegiste ${r.sym} = ${fmt(x,r.dec)} ${r.unit}; el óptimo es ${r.sym} = ${fmt(r.xstar,r.dec===0?0:2)} ${r.unit}. ${k<.02?'Tu decisión coincide con el óptimo.':'La diferencia le costó a la empresa <b>$'+fmt(k,2)+' M</b>.'}`;
+}
+
+function vDebrief(){
+  const k=S.kpi;
+  const nivel = k.criterio>=95&&k.caja>=22 ? ['Decisiones de gerencia','Tus decisiones estuvieron cerca del óptimo y las sustentaste con solidez.']
+              : k.criterio>=65 ? ['Analista en crecimiento','Sustentas bien, aunque algunas decisiones se tomaron antes de terminar el cálculo.']
+              : ['Decisiones por intuición','La empresa sobrevivió, pero varias decisiones no tuvieron respaldo matemático. Repite el mes derivando antes de decidir.'];
+  const rows = R.map((r,i)=>{ const d=S.dec[i]; return `<tr><td>${i+1}. ${r.area}</td><td>${d.out.short}</td><td>${r.live?'t ≈ '+fmt(r.xstar,2)+' min (201 °C)':r.sym+' = '+fmt(r.xstar,r.dec===0?0:2)+' '+r.unit}</td><td>${fmt(d.pts)} / 30</td></tr>`; }).join('');
+  const qs = ['Experiencia: ¿qué decisión te costó más tomar y por qué?',
+              'Observación: ¿en qué semana la consecuencia fue distinta de lo que esperabas?',
+              'Concepto: ¿qué te dice el signo de la derivada sobre una decisión ya tomada? Explícalo con un ejemplo del mes.',
+              'Aplicación: ¿en qué decisión de tu futura profesión usarías un costo o una utilidad marginal?'];
+  return `<div class="eyebrow">Cierre del mes · Reflexión</div>
+  <h2>${nivel[0]}</h2><p>${nivel[1]}</p>
+  <div class="chips"><span class="chip">Caja final $${fmt(k.caja,1)} M</span><span class="chip">Clientes ${fmt(k.clientes)}</span><span class="chip">Sostenibilidad ${fmt(k.huella)}</span><span class="chip">Criterio ${fmt(k.criterio)} / 120</span></div>
+  <table class="sum"><tr><th>Semana</th><th>Tu decisión</th><th>Óptimo del modelo</th><th>Criterio</th></tr>${rows}</table>
+  <p class="note">Con las cuatro decisiones óptimas y sin sondeos la caja cierra cerca de $25,4 M.</p>
+  <div class="card"><b>Idea central del mes</b><p>En las cuatro áreas la pregunta fue la misma: ¿qué pasa si cambio un poco mi decisión? Esa pregunta la responde la derivada. Donde vale cero y cambia de signo está la mejor decisión; donde no vale cero, su signo dice hacia dónde corregir.</p></div>
+  ${qs.map((q,i)=>`<div><label for="rf${i}">${q}</label><textarea id="rf${i}">${esc(S.refl[i])}</textarea></div>`).join('')}
+  <div class="row">
+    <button class="btn" id="dl">Descargar informe editable (.docx)</button>
+    <button class="btn ghost" id="cp">Copiar informe</button>
+    <button class="btn ghost" id="again">Repetir el mes</button>
+  </div>
+  <div id="dlmsg" class="note"></div>`;
+}
+
+/* ================= eventos ================= */
+function bind(){
+  const on=(id,ev,fn)=>{ const e=document.getElementById(id); if(e) e.addEventListener(ev,fn); };
+  on('go','click',()=>{ S.team=[0,1,2,3].map(i=>$('#n'+i).value.trim()).filter(Boolean); S.phase='play'; S.week=0; S.stage='brief'; render(); });
+  on('toExplore','click',()=>{ S.stage='explore'; render(); });
+  on('sl','input',e=>{ S.x=parseFloat(e.target.value); const r=R[S.week]; $('#rx').textContent=fmt(S.x,r.dec); $('#side').innerHTML=r.side(S.x); renderCap(); drawGraph(); });
+  on('probe','click',()=>{ if(S.probes.length>=PROBE_MAX) return; if(!S.probes.includes(S.x)) S.probes.push(S.x); S.kpi.caja-=PROBE_COST; render(); const em=document.querySelector('#k-caja em'); if(em){ em.textContent='▼ 0,30'; em.className='show down'; } });
+  on('decide','click',()=>commit(S.x));
+  on('roastGo','click',startRoast);
+  on('roastStop','click',()=>{ stopRoast(); commit(Math.round(S.roast.t*100)/100); });
+  on('toJustify','click',()=>{ S.stage='justify'; newStep(0); render(); });
+  on('check','click',check);
+  on('hint','click',()=>{ const j=S.j; const st=R[S.week].steps(S.dec[S.week].x)[j.i]; if(j.hints<st.hints.length){ keepAns(); j.hints++; bump({criterio:-2}); S.dec[S.week].pts=Math.max(0,S.dec[S.week].pts-2); render(); } });
+  document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{ S.j.sel=+b.dataset.k; S.j.fb=''; render(); }));
+  on('ans','keydown',e=>{ if(e.key==='Enter') check(); });
+  on('next','click',()=>{ if(S.week===3){ S.phase='debrief'; } else { S.week++; S.stage='brief'; S.x=R[S.week].start; S.probes=[]; S.roast={run:false,t:0}; S.j=null; } render(); });
+  [0,1,2,3].forEach(i=>on('rf'+i,'input',e=>{ S.refl[i]=e.target.value; }));
+  on('again','click',()=>{ stopRoast(); S=fresh(); render(); });
+  on('cp','click',async()=>{ try{ await navigator.clipboard.writeText(reportLines().map(l=>l.t).join('\n')); msg('Informe copiado. Pégalo en tu documento.'); }catch(e){ msg('No se pudo copiar automáticamente en esta vista.'); } });
+  on('dl','click',download);
+}
+const msg = t => { const m=$('#dlmsg'); if(m) m.textContent=t; };
+function keepAns(){ const a=$('#ans'); if(a) S.j.val=a.value; }
+function commit(x){
+  const r=R[S.week], out=r.apply(x);
+  S.dec[S.week]={x,out,pts:0}; S.stage='result'; render();
+  bump({caja:out.caja,clientes:out.clientes,huella:out.huella});
+}
+function newStep(i){
+  const st=R[S.week].steps(S.dec[S.week].x)[i];
+  let order=null;
+  if(st.type==='mcq'){ const n=st.options.length, sh=(S.week*3+i*5+1)%n; order=[...Array(n).keys()].map(k=>(k+sh)%n); }
+  S.j={i,tries:0,hints:0,sel:null,val:'',fb:'',order,done:false};
+}
+function check(){
+  const j=S.j, r=R[S.week], x=S.dec[S.week].x, steps=r.steps(x), s=steps[j.i];
+  let ok;
+  if(s.type==='num'){ keepAns(); const v=parseNum(j.val);
+    if(isNaN(v)){ j.fb='<div class="fb no">Escribe un número. Puedes usar coma o punto decimal y signo negativo.</div>'; render(); return; }
+    ok = Math.abs(v-s.ans)<=s.tol;
+    if(!ok && Math.abs(-v-s.ans)<=s.tol) { j.tries++; j.fb='<div class="fb no">La magnitud es correcta, revisa el signo.</div>'; render(); return; }
+  } else { if(j.sel===null){ j.fb='<div class="fb no">Elige una opción.</div>'; render(); return; } ok = s.options[j.sel].ok; }
+  j.tries++;
+  if(ok){ const pts = j.tries===1?10 : j.tries===2?6 : 3;
+    S.dec[S.week].pts += pts;
+    if(j.i+1<steps.length){ newStep(j.i+1); S.j.fb=`<div class="fb ok"><b>Correcto, +${pts}.</b> ${s.explain}</div>`; }
+    else { j.done=true; S.reveal=true; }
+    render(); bump({criterio:pts});
+  } else {
+    j.fb = `<div class="fb no"><b>Todavía no.</b> ${j.tries>=3?'Revisa las pistas: muestran el procedimiento paso a paso.':'Verifica el planteamiento y vuelve a intentarlo, o pide una pista.'}</div>`;
+    render();
+  }
+}
+
+/* ---------- tueste en vivo ---------- */
+function startRoast(){
+  if(S.roast.run) return; S.roast.run=true; S.roast.t=0; render();
+  let last=performance.now();
+  roastClock=setInterval(()=>{
+    const now=performance.now(); S.roast.t += (now-last)/900; last=now;
+    if(S.roast.t>=20){ S.roast.t=20; stopRoast(); commit(20); return; }
+    const t=S.roast.t, mm=Math.floor(t), ss=Math.floor((t-mm)*60), el=$('#timer');
+    if(el) el.textContent=String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+    renderCap(); drawGraph();
+  },50);
+}
+function stopRoast(){ if(roastClock){ clearInterval(roastClock); roastClock=null; } S.roast.run=false; }
+
+/* ================= gráfico ================= */
+function drawGraph(){
+  const cv=document.getElementById('graph'); if(!cv||S.phase!=='play') return;
+  const r=R[S.week], dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(!W) return;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  const L=58,Rr=14,T=14,B=34, a=r.min,b=r.max;
+  let lo=Infinity,hi=-Infinity; for(let i=0;i<=120;i++){ const y=r.f(a+(b-a)*i/120); lo=Math.min(lo,y); hi=Math.max(hi,y); }
+  const pad=(hi-lo)*.1; lo-=pad; hi+=pad;
+  const X=x=>L+(x-a)/(b-a)*(W-L-Rr), Y=y=>H-B-(y-lo)/(hi-lo)*(H-T-B);
+  g.font='12px "Instrument Sans",sans-serif'; g.fillStyle='#a3c2c5'; g.strokeStyle='rgba(255,255,255,.09)'; g.lineWidth=1;
+  g.textAlign='center';
+  for(let i=0;i<=5;i++){ const x=a+(b-a)*i/5; g.beginPath(); g.moveTo(X(x),T); g.lineTo(X(x),H-B); g.stroke(); g.fillText(fmt(x,(b-a)<10?1:0),X(x),H-B+15); }
+  g.textAlign='right';
+  for(let i=0;i<=4;i++){ const y=lo+(hi-lo)*i/4; g.beginPath(); g.moveTo(L,Y(y)); g.lineTo(W-Rr,Y(y)); g.stroke(); g.fillText(fmt(y,0),L-6,Y(y)+4); }
+  g.textAlign='center'; g.fillText(`${r.sym} (${r.unit})`,(L+W-Rr)/2,H-4);
+  g.save(); g.translate(12,(T+H-B)/2); g.rotate(-Math.PI/2); g.fillText(`${r.fname} (${r.fUnit})`,0,0); g.restore();
+  g.save(); g.beginPath(); g.rect(L,T,W-L-Rr,H-T-B); g.clip();
+  if(r.live){ g.fillStyle='rgba(95,224,168,.16)'; g.fillRect(L,Y(203),W-L-Rr,Y(199)-Y(203)); }
+  const dec=S.dec[S.week], revealed = S.stage==='justify' && S.j && S.j.done;
+  const tangent=(x,col)=>{ const dx=(b-a)*.09, y=r.f(x), m=r.df(x);
+    g.strokeStyle=col; g.lineWidth=2; g.beginPath(); g.moveTo(X(x-dx),Y(y-m*dx)); g.lineTo(X(x+dx),Y(y+m*dx)); g.stroke();
+    g.fillStyle=col; g.beginPath(); g.arc(X(x),Y(y),4.5,0,7); g.fill(); };
+  if(revealed){
+    g.strokeStyle='#6fd3ff'; g.lineWidth=2.5; g.beginPath();
+    for(let i=0;i<=200;i++){ const x=a+(b-a)*i/200; i?g.lineTo(X(x),Y(r.f(x))):g.moveTo(X(x),Y(r.f(x))); } g.stroke();
+    g.setLineDash([4,4]); g.strokeStyle='#5fe0a8'; g.beginPath(); g.moveTo(X(r.xstar),T); g.lineTo(X(r.xstar),H-B); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#5fe0a8'; g.beginPath(); g.arc(X(r.xstar),Y(r.f(r.xstar)),6,0,7); g.fill();
+    tangent(dec.x,'#ffbe3d');
+  } else if(r.live){
+    g.setLineDash([5,4]); g.strokeStyle='#ffbe3d'; g.lineWidth=2; g.beginPath(); g.moveTo(X(S.roast.t),T); g.lineTo(X(S.roast.t),H-B); g.stroke(); g.setLineDash([]);
+  } else {
+    S.probes.forEach(x=>tangent(x,'#6fd3ff'));
+    const x=dec?dec.x:S.x;
+    g.setLineDash([5,4]); g.strokeStyle='#ffbe3d'; g.lineWidth=2; g.beginPath(); g.moveTo(X(x),T); g.lineTo(X(x),H-B); g.stroke(); g.setLineDash([]);
+  }
+  g.restore();
+  if(revealed){ g.textAlign='left'; g.fillStyle='#5fe0a8'; g.fillText('óptimo',Math.min(X(r.xstar)+8,W-60),T+12); g.fillStyle='#ffbe3d'; g.fillText('tu decisión',Math.min(X(dec.x)+8,W-80),T+28); }
+}
+
+/* ================= informe ================= */
+function reportLines(){
+  const k=S.kpi, L=[];
+  L.push({t:'Informe de decisiones · Simulador Páramo Café',h:1});
+  L.push({t:'Cálculo Diferencial · Simulador experiencial (empresa y cifras simuladas)'});
+  if(S.team.length) L.push({t:'Integrantes: '+S.team.join(', ')});
+  L.push({t:'Resultados del mes',h:2});
+  L.push({t:`Caja final: $${fmt(k.caja,1)} M. Clientes: ${fmt(k.clientes)}. Sostenibilidad: ${fmt(k.huella)}. Criterio matemático: ${fmt(k.criterio)} de 120.`});
+  R.forEach((r,i)=>{ const d=S.dec[i]; if(!d) return;
+    L.push({t:`Semana ${i+1}. ${r.area}: ${r.title}`,h:2});
+    L.push({t:'Decisión tomada: '+d.out.short.replace(/<[^>]+>/g,'')});
+    L.push({t:'Resultado: '+d.out.lines.join(' ').replace(/<[^>]+>/g,'')});
+    L.push({t:'Sustento matemático: '+r.steps(d.x).map(s=>s.explain).join(' ')});
+    L.push({t:'Criterio obtenido: '+fmt(d.pts)+' de 30.'});
+  });
+  L.push({t:'Reflexión',h:2});
+  ['Experiencia','Observación','Concepto','Aplicación'].forEach((q,i)=>L.push({t:q+': '+(S.refl[i].trim()||'(sin responder)')}));
+  return L;
+}
+async function buildDocx(){
+  const x = s => s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const p = l => `<w:p><w:pPr><w:spacing w:after="${l.h?160:120}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${l.h?'<w:b/>':''}<w:sz w:val="${l.h===1?36:l.h===2?28:22}"/></w:rPr><w:t xml:space="preserve">${x(l.t)}</w:t></w:r></w:p>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${reportLines().map(p).join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml',doc);
+  return zip.generateAsync({type:'blob'});
+}
+async function download(){
+  try{
+    if(typeof JSZip==='undefined') throw {code:'unavailable'};
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    const blob = await buildDocx();
+    if(!dl){ const u=URL.createObjectURL(blob), el=document.createElement('a'); el.href=u; el.download='Informe_Paramo_Cafe.docx'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); msg('Informe generado. Revisa tu carpeta de descargas.'); return; }
+    await dl.save({filename:'Informe_Paramo_Cafe.docx', data:blob});
+    msg('Informe guardado.');
+  }catch(e){
+    msg(e && e.code==='declined' ? 'Descarga cancelada.' : 'No se pudo descargar aquí. Usa "Copiar informe" y pégalo en Word.');
+  }
+}
+
+/* ================= maqueta isométrica ================= */
+const sc=$('#scene'), g=sc.getContext('2d');
+let SW=0,SH=0,U=20,CX=0,CY=0;
+const BX=16, BY=13;
+function resize(){
+  const dpr=window.devicePixelRatio||1, w=sc.clientWidth, h=sc.clientHeight;
+  if(!w||!h) return;
+  SW=w; SH=h; sc.width=w*dpr; sc.height=h*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+  U=Math.min(w/26.2,(h-50)/20.5);
+  const bw=(BX+BY)*.866*U; CX=(w-bw)/2+BY*.866*U; CY=(h-(BX+BY)*.5*U)/2+2.6*U;
+}
+const P=(x,y,z=0)=>[CX+(x-y)*U*.866, CY+(x+y)*U*.5-z*U];
+function poly(pts,fill,stroke){ g.beginPath(); pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.closePath(); if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke();} }
+function box(x,y,z,w,d,h,c){
+  poly([P(x,y+d,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x,y+d,z+h)],c[1]);
+  poly([P(x+w,y,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x+w,y,z+h)],c[2]);
+  poly([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)],c[0]);
+}
+function quad(x,y,w,d,z,fill){ poly([P(x,y,z),P(x+w,y,z),P(x+w,y+d,z),P(x,y+d,z)],fill); }
+function cyl(x,y,z,r,h,cSide,cTop,band){
+  const [bx,by]=P(x,y,z), [tx,ty]=P(x,y,z+h), rx=1.2247*r*U, ry=.7071*r*U;
+  const gr=g.createLinearGradient(bx-rx,0,bx+rx,0); gr.addColorStop(0,cSide[0]); gr.addColorStop(.45,cSide[1]); gr.addColorStop(1,cSide[2]);
+  g.fillStyle=gr; g.beginPath(); g.moveTo(tx-rx,ty); g.lineTo(bx-rx,by); g.ellipse(bx,by,rx,ry,0,Math.PI,0,true); g.lineTo(tx+rx,ty); g.closePath(); g.fill();
+  if(band){ const y1=by+(ty-by)*.25, y2=by+(ty-by)*.75; g.fillStyle=band; g.beginPath(); g.moveTo(bx-rx,y2); g.lineTo(bx-rx,y1); g.ellipse(bx,y1,rx,ry,0,Math.PI,0,true); g.lineTo(bx+rx,y2); g.ellipse(bx,y2,rx,ry,0,0,Math.PI,false); g.closePath(); g.fill(); }
+  g.fillStyle=cTop; g.beginPath(); g.ellipse(tx,ty,rx,ry,0,0,7); g.fill();
+}
+function tree(x,y,s=1){ box(x-.08,y-.08,0,.16,.16,.5*s,['#6b4a2e','#5a3d25','#4a321e']); box(x-.4*s,y-.4*s,.5*s,.8*s,.8*s,.6*s,['#3fbf86','#2a9668','#1f7a54']); box(x-.25*s,y-.25*s,1.1*s,.5*s,.5*s,.5*s,['#58d69b','#35a877','#278a60']); }
+function person(x,y,col,bob){ cyl(x,y,bob,.13,.42,[col,col,'rgba(0,0,0,.35)'],col); const [hx,hy]=P(x,y,.62+bob); g.fillStyle='#ffd9b0'; g.beginPath(); g.arc(hx,hy,.13*U,0,7); g.fill(); }
+function tag(x,y,z,text,active){
+  const [sx,sy]=P(x,y,z); g.font=`700 ${Math.max(11,U*.52)}px "Bricolage Grotesque",sans-serif`; const w=g.measureText(text).width+16, h=Math.max(20,U*.95);
+  g.fillStyle=active?'#ffbe3d':'rgba(8,26,34,.85)'; g.beginPath(); g.roundRect(sx-w/2,sy-h,w,h,h/2); g.fill();
+  g.fillStyle=active?'#2b1c00':'#ecf6f3'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,sx,sy-h/2+1); g.textBaseline='alphabetic';
+}
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let truckX=2;
+const PEOPLE=['#ff7d6e','#6fd3ff','#ffbe3d','#c79bff','#5fe0a8','#ff9fd0'];
+
+function sceneVals(){
+  // lo que la maqueta debe mostrar según el estado
+  const v={p:25,q:1500,roasting:false,rt:0,r:RSTAR,v:50,active:-1};
+  const val=i=> S.dec[i] ? S.dec[i].x : (S.phase==='play'&&S.week===i ? (R[i].live?S.roast.t:S.x) : null);
+  if(S.phase==='play') v.active=S.week;
+  const p=val(0); if(p!==null){ v.p=p; v.q=3000-60*p; }
+  const t=val(1); if(t!==null){ v.rt=t; v.roasting = S.roast.run; }
+  const r=val(2); if(r!==null) v.r=r;
+  const s=val(3); if(s!==null) v.v=s;
+  return v;
+}
+function drawScene(ms){
+  if(!SW){ resize(); if(!SW) return; }
+  const time = reduce?0:ms/1000, V=sceneVals();
+  g.clearRect(0,0,SW,SH);
+  // montañas del páramo y luna
+  const hz=CY-1.2*U;
+  g.fillStyle='rgba(255,236,190,.9)'; g.beginPath(); g.arc(SW*.8,Math.max(34,hz-4.6*U),U*.8,0,7); g.fill();
+  [['#1b4a59',[[.0,0],[.14,-3.4],[.27,-1.2],[.4,-4.6],[.56,-1.6],[.7,-3.8],[.86,-1],[1,-2.6],[1,0]]],
+   ['#17404e',[[.0,0],[.1,-1.6],[.24,-.5],[.36,-2.4],[.5,-.7],[.66,-2],[.8,-.4],[.93,-1.5],[1,0]]]].forEach(([c,pts])=>{
+     poly(pts.map(([a,b])=>[a*SW,hz+b*U+1.5*U]).concat([[SW,hz+3*U],[0,hz+3*U]]),c); });
+  // base
+  box(0,0,-.7,BX,BY,.7,['#2c7a5f','#1c5a48','#164a3b']);
+  for(let i=0;i<BX;i+=2) for(let j=0;j<BY;j+=2) if((i/2+j/2)%2===0) quad(i,j,2,2,0,'rgba(255,255,255,.035)');
+  // vía y andén
+  quad(0,10,BX,1.7,.01,'#33424d'); for(let x=.4;x<BX;x+=1.6) quad(x,10.8,.8,.1,.02,'#f2e7c4');
+  quad(1,4.8,9,.7,.01,'#b9c4c0');
+  quad(11.6,.5,4,3.6,.01,'#3a2a1c');
+  // anillo de zona activa
+  if(V.active>=0){ const [zx,zy]=R[V.active].zone, [sx,sy]=P(zx,zy,.02), k=3.1+Math.sin(time*3)*.12;
+    g.strokeStyle='rgba(255,190,61,.85)'; g.lineWidth=3; g.setLineDash([10,7]); g.lineDashOffset=-time*18; g.beginPath(); g.ellipse(sx,sy,1.2247*k*U,.7071*k*U,0,0,7); g.stroke(); g.setLineDash([]);
+    g.fillStyle='rgba(255,190,61,.10)'; g.fill(); }
+  const items=[];
+  const add=(d,fn)=>items.push({d,fn});
+  // cultivo de café
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const x=12+i*.95, y=.8+j*.85; add(x+y,()=>{ box(x,y,0,.5,.5,.45,['#3fbf86','#2a9668','#1f7a54']); const [a,b]=P(x+.25,y+.25,.5); g.fillStyle='#e8473f'; g.beginPath(); g.arc(a,b,U*.07,0,7); g.fill(); }); }
+  // tienda
+  add(1.5+1.5+3,()=>{
+    box(1.5,1.5,0,3,3,1.8,['#ff9a7a','#e8674f','#c9523d']);
+    box(1.3,4.5,1.25,3.4,.55,.12,['#fff1d6','#ffbe3d','#e09a1c']);
+    poly([P(2.6,4.5,0),P(3.4,4.5,0),P(3.4,4.5,1.1),P(2.6,4.5,1.1)],'#5b2c22');
+    poly([P(1.8,4.5,.5),P(2.4,4.5,.5),P(2.4,4.5,1.1),P(1.8,4.5,1.1)],'#ffe9a8'); poly([P(3.6,4.5,.5),P(4.2,4.5,.5),P(4.2,4.5,1.1),P(3.6,4.5,1.1)],'#ffe9a8');
+    box(2.3,2.3,1.8,1.4,.25,.7,['#143845','#0f2c38','#0b222c']);
+    const [tx,ty]=P(3,2.55,2.25); g.font=`800 ${U*.5}px "Bricolage Grotesque",sans-serif`; g.textAlign='center'; g.fillStyle='#ffbe3d'; g.fillText('$'+fmt(V.p,V.p%1?1:0),tx,ty);
+  });
+  const nq=clamp(Math.round(V.q/190),0,12);
+  for(let i=0;i<nq;i++){ const x=3.2+i*.52, y=5.15; add(x+y+.3,()=>person(x,y,PEOPLE[i%6],reduce?0:Math.max(0,Math.sin(time*4+i))*.05)); }
+  // planta tostadora
+  const hot = V.roasting ? clamp(V.rt/20,0,1) : (S.dec[1]? .5 : .25);
+  add(7+1+4.5+3.2-1.2,()=>{
+    box(7,1,0,4.5,3.2,2.6,['#7fd0e8','#3f97b3','#2d7a94']);
+    box(7,1,2.6,4.5,1.6,.5,['#9be0f4','#3f97b3','#2d7a94']);
+    box(10.6,1.4,3.1,.6,.6,2.4,['#d9dfe0','#9aa7aa','#7c8b8f']); box(10.55,1.35,5.2,.7,.7,.25,['#ff7d6e','#d85a4c','#b7483c']);
+    const glow=`rgb(255,${Math.round(210-120*hot)},${Math.round(120-90*hot)})`;
+    poly([P(7.6,4.2,.5),P(9.4,4.2,.5),P(9.4,4.2,1.7),P(7.6,4.2,1.7)],glow);
+    if(V.roasting){ const [a,b]=P(8.5,4.2,1.1); g.fillStyle=`rgba(255,160,60,${.25+.15*Math.sin(time*9)})`; g.beginPath(); g.arc(a,b,U*1.5,0,7); g.fill(); }
+    poly([P(9.9,4.2,0),P(10.9,4.2,0),P(10.9,4.2,1.5),P(9.9,4.2,1.5)],'#1d5263');
+    cyl(8.5,4.9,0,.42,.6,['#8a5a36','#b8824f','#6b4426'],'#3a2416');
+  });
+  // humo
+  const ns = V.roasting?9:4;
+  add(99,()=>{ for(let i=0;i<ns;i++){ const ph=((time*(V.roasting?.5:.22)+i/ns)%1), [a,b]=P(10.9,1.7,5.5+ph*3.2); g.fillStyle=`rgba(230,240,240,${(1-ph)*.45})`; g.beginPath(); g.arc(a+Math.sin(ph*6+i)*U*.4,b,U*(.25+ph*.55),0,7); g.fill(); } });
+  // bodega
+  add(2+6.6+3.4+2.3-1,()=>{ box(2,6.6,0,3.4,2.3,1.4,['#ffd27a','#e0a23a','#c4862a']); box(2,6.6,1.4,3.4,2.3,.18,['#fff1d6','#b8824f','#9b6b3c']);
+    poly([P(2.5,8.9,0),P(3.9,8.9,0),P(3.9,8.9,1.05),P(2.5,8.9,1.05)],'#6b4426'); });
+  [[6.1,7.2],[6.8,7.2],[6.45,7.9]].forEach(([x,y],i)=>add(x+y+.5,()=>box(x,y,0,.55,.55,.5,['#d9a56b','#b8824f','#9b6b3c'])));
+  add(6.45+7.5+.6,()=>box(6.4,7.25,.5,.55,.55,.5,['#e8b87e','#b8824f','#9b6b3c']));
+  // empaque: plataforma y lata
+  add(12.3+5.5+3+3-1.4,()=>{
+    box(12.3,5.5,0,3,3,.3,['#e9eef0','#aab7ba','#8d9da1']);
+    const k=.11, rr=V.r*k, hh=1000/(Math.PI*V.r*V.r)*k;
+    cyl(13.8,7,.3,rr,hh,['#8fa3a8','#f4fbfc','#74888d'],'#dfe9eb','#ffbe3d');
+    const [a,b]=P(13.8,7,.3+hh/2); g.font=`800 ${Math.max(9,Math.min(rr*U*.9,hh*U*.3))}px "Bricolage Grotesque",sans-serif`; g.textAlign='center'; g.fillStyle='#2b1c00'; g.fillText('PÁRAMO',a,b+3);
+  });
+  add(12.8+8.2,()=>box(12.5,8.6,0,.5,.5,.5,['#d9a56b','#b8824f','#9b6b3c']));
+  // camión
+  if(!reduce){ truckX += (V.v/50)*.035; if(truckX>BX-2.6) truckX=.2; }
+  add(truckX+10.4+2.4,()=>{ const x=truckX,y=10.25;
+    box(x,y,.18,1.7,.8,.95,['#ffffff','#dfe9eb','#c3d0d3']); box(x+1.75,y+.05,.18,.6,.7,.65,['#ff7d6e','#d85a4c','#b7483c']);
+    poly([P(x+2.35,y+.15,.5),P(x+2.35,y+.65,.5),P(x+2.35,y+.65,.78),P(x+2.35,y+.15,.78)],'#bfe9ff');
+    [[.35],[1.9]].forEach(([dx])=>{ const [a,b]=P(x+dx,y+.8,.18); g.fillStyle='#10191d'; g.beginPath(); g.ellipse(a,b,U*.2,U*.2,0,0,7); g.fill(); });
+    const [a,b]=P(x+.85,y+.8,.7); g.font=`800 ${U*.34}px "Bricolage Grotesque",sans-serif`; g.fillStyle='#143845'; g.textAlign='center'; g.fillText('PÁRAMO',a,b);
+  });
+  // árboles
+  [[.8,.8,1],[5.6,.9,1.1],[.8,8.2,1],[8,7.4,.9],[9.8,8.3,1.1],[6,12.3,.9],[11,12.3,1],[15.2,12.2,.9],[.9,12.2,1],[10.2,5.9,.8],[5.4,5.9,.75]].forEach(([x,y,s])=>add(x+y,()=>tree(x,y,s)));
+  items.sort((a,b)=>a.d-b.d).forEach(i=>i.fn());
+  // etiquetas
+  [['Tienda',3,3,3.2],['Planta de tueste',9.2,2.6,6.4],['Empaque',13.8,7,1.1+1000/(Math.PI*V.r*V.r)*.11],['Ruta al puerto',8,10.8,1.9]].forEach((t,i)=>tag(t[1],t[2],t[3],t[0],i===V.active));
+}
+function loop(ms){ drawScene(ms); requestAnimationFrame(loop); }
+
+/* ================= arranque ================= */
+function start(data){
+  if(data && data.phase){ S=Object.assign(fresh(),data); S.roast={run:false,t:S.roast?S.roast.t:0}; if(S.phase==='play'&&R[S.week].live&&S.stage==='explore') S.roast.t=0; }
+  resize(); render(); requestAnimationFrame(loop);
+}
+window.addEventListener('resize',()=>{ resize(); drawGraph(); });
+if(window.ResizeObserver) new ResizeObserver(()=>{ resize(); drawGraph(); }).observe(sc);
+try{ window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S))); }catch(e){}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
